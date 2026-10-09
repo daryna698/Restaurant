@@ -1,15 +1,14 @@
-﻿namespace Api.Modules;
+﻿using Api.Modules.Errors;
+
+namespace Api.Modules;
 
 public static class SetupModule
 {
     public static void SetupServices(this IServiceCollection services)
     {
-        services.AddControllers();
-        services.AddCors(options =>
-            options.AddDefaultPolicy(policy =>
-                policy.SetIsOriginAllowed(_ => true)
-                    .AllowAnyHeader()
-                    .AllowAnyMethod()
-                    .AllowCredentials()));
+        services.AddControllers(options =>
+            options.Filters.Add<ValidationExceptionFilter>());
+
+        services.AddCors();
     }
 }

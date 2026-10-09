@@ -1,5 +1,7 @@
-﻿using Application.Dishes.Services.Abstract;
-using Application.Dishes.Services.Implementation;
+﻿using System.Reflection;
+using Application.Common.Behaviours;
+using FluentValidation;
+using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Application;
@@ -8,6 +10,13 @@ public static class ConfigureApplicationServices
 {
     public static void AddApplicationServices(this IServiceCollection services)
     {
-        services.AddScoped<IDishService, DishService>();
+        var assembly = Assembly.GetExecutingAssembly();
+
+        services.AddValidatorsFromAssembly(assembly);
+
+        services.AddMediatR(configuration =>
+            configuration.RegisterServicesFromAssembly(assembly));
+
+        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehaviour<,>));
     }
 }
