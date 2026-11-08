@@ -1,68 +1,87 @@
 ﻿using Api.Dtos;
-using Application.Dishes.Services.Abstract;
+using Api.Modules.Errors;
+using Application.Common.Interfaces.Queries;
+using Application.Dishes.Commands;
+using Domain.Dishes;
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
 
 [Route("dishes")]
 [ApiController]
-public class DishesController(IDishService dishService) : ControllerBase
+public class DishesController(
+    ISender sender,
+    IDishQueries dishQueries) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<DishDto>>> GetDishes(CancellationToken cancellationToken)
     {
-        var dishes = await dishService.GetDishes(cancellationToken);
-        return Ok(dishes.Select(DishDto.FromDomainModel).ToList());
+        var dishes = await dishQueries.GetAll(cancellationToken);
+        return dishes.Select(DishDto.FromDomainModel).ToList();
     }
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<DishDto>> GetDish(Guid id, CancellationToken cancellationToken)
     {
-        var dish = await dishService.GetDish(id, cancellationToken);
-        if (dish is null) return NotFound();
+        var dish = await dishQueries.GetById(new DishId(id), cancellationToken);
 
-        return Ok(DishDto.FromDomainModel(dish));
+        return dish.Match<ActionResult<DishDto>>(
+            d => DishDto.FromDomainModel(d),
+            () => NotFound());
     }
 
     [HttpPost]
-    public async Task<ActionResult<DishDto>> CreateDish([FromBody] CreateDishDto request, CancellationToken cancellationToken)
+    public async Task<ActionResult<DishDto>> CreateDish(
+        [FromBody] CreateDishDto request,
+        CancellationToken cancellationToken)
     {
-        try
+        var input = new CreateDishCommand
         {
-            var dish = await dishService.Add(request.Name, request.Price, request.WeightGrams, request.IsVegetarian, request.Category, cancellationToken);
-            var dto = DishDto.FromDomainModel(dish);
-            return CreatedAtAction(nameof(GetDish), new { id = dto.Id }, dto);
-        }
-        catch (ArgumentException ex)
-        {
-            return Conflict(ex.Message); 
-        }
+            Name = request.Name,
+            Price = request.Price,
+            WeightGrams = request.WeightGrams,
+            IsVegetarian = request.IsVegetarian,
+            Category = request.Category
+        };
+
+        var result = await sender.Send(input, cancellationToken);
+
+        return result.Match<ActionResult<DishDto>>(
+            d => CreatedAtAction(nameof(GetDish), new { id = d.Id.Value }, DishDto.FromDomainModel(d)),
+            e => e.ToObjectResult());
     }
 
-    [Route("{id:guid}")]
-    [HttpPut]
-    public async Task<ActionResult<DishDto>> UpdateDish(Guid id, [FromBody] UpdateDishDto request, CancellationToken cancellationToken)
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<DishDto>> UpdateDish(
+        Guid id,
+        [FromBody] UpdateDishDto request,
+        CancellationToken cancellationToken)
     {
-        try
+        var input = new UpdateDishCommand
         {
-            var dish = await dishService.Update(id, request.Name, request.Price, request.WeightGrams, request.IsVegetarian, request.Category, cancellationToken);
-            if (dish is null) return NotFound();
+            DishId = id,
+            Name = request.Name,
+            Price = request.Price,
+            WeightGrams = request.WeightGrams,
+            IsVegetarian = request.IsVegetarian,
+            Category = request.Category
+        };
 
-            return Ok(DishDto.FromDomainModel(dish));
-        }
-        catch (ArgumentException ex)
-        {
-            return Conflict(ex.Message);
-        }
+        var result = await sender.Send(input, cancellationToken);
+
+        return result.Match<ActionResult<DishDto>>(
+            d => DishDto.FromDomainModel(d),
+            e => e.ToObjectResult());
     }
 
-    [Route("{id:guid}")]
-    [HttpDelete]
+    [HttpDelete("{id:guid}")]
     public async Task<IActionResult> DeleteDish(Guid id, CancellationToken cancellationToken)
     {
-        var deleted = await dishService.Delete(id, cancellationToken);
-        if (!deleted) return NotFound();
+        var result = await sender.Send(new DeleteDishCommand { DishId = id }, cancellationToken);
 
-        return NoContent();
+        return result.Match<IActionResult>(
+            _ => NoContent(),
+            e => e.ToObjectResult());
     }
 }

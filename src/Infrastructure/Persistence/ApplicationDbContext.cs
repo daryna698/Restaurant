@@ -13,6 +13,13 @@ public class ApplicationDbContext : DbContext
     
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<Dish>(builder =>
+        {
+            builder.HasKey(x => x.Id);
+            builder.Property(x => x.Id)
+                .HasConversion(x => x.Value, x => new DishId(x));
+        });
+        
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.Entity<Dish>(entity =>

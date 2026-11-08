@@ -1,6 +1,10 @@
-﻿namespace Application.Common.Interfaces.Queries;
+﻿using Domain.Dishes;
+using LanguageExt;
 
-public class IDishQueries
+namespace Application.Common.Interfaces.Queries;
+
+public interface IDishQueries
 {
-    
+    Task<IReadOnlyList<Dish>> GetAll(CancellationToken cancellationToken);
+    Task<Option<Dish>> GetById(DishId id, CancellationToken cancellationToken);
 }

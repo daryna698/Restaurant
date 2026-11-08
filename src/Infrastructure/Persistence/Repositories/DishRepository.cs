@@ -1,34 +1,32 @@
-﻿using Application.Common.Interfaces;
+﻿using Application.Common.Interfaces.Repositories;
 using Domain.Dishes;
+using LanguageExt;
 using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Persistence.Repositories;
 
 public class DishRepository(ApplicationDbContext context) : IDishRepository
 {
-    public async Task<IReadOnlyList<Dish>> GetAll(CancellationToken cancellationToken)
+    public async Task<Option<Dish>> GetById(DishId id, CancellationToken cancellationToken)
     {
-        return await context.Dishes
-            .AsNoTracking() 
-            .ToListAsync(cancellationToken);
-    }
-
-    public async Task<Dish?> GetById(Guid id, CancellationToken cancellationToken)
-    {
-        return await context.Dishes
+        var entity = await context.Dishes
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+        return entity ?? Option<Dish>.None;
     }
 
-    public async Task<Dish?> GetByName(string name, CancellationToken cancellationToken)
+    public async Task<Option<Dish>> GetByName(string name, CancellationToken cancellationToken)
     {
-        return await context.Dishes
+        var entity = await context.Dishes
             .FirstOrDefaultAsync(x => x.Name.ToLower() == name.ToLower(), cancellationToken);
+
+        return entity ?? Option<Dish>.None;
     }
 
     public async Task<Dish> Add(Dish dish, CancellationToken cancellationToken)
     {
         await context.Dishes.AddAsync(dish, cancellationToken);
-        await context.SaveChangesAsync(cancellationToken); 
+        await context.SaveChangesAsync(cancellationToken);
         return dish;
     }
 
