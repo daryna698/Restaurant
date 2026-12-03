@@ -11,6 +11,8 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
+await app.InitialiseDatabaseAsync();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -25,3 +27,5 @@ app.UseCors();
 app.MapControllers();
 
 app.Run();
+
+public partial class Program {}
