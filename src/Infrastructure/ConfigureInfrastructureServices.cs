@@ -1,4 +1,7 @@
-﻿using Infrastructure.Persistence;
+﻿using Application.Common.Interfaces.Services;
+using Infrastructure.Persistence;
+using Infrastructure.Services;
+using Infrastructure.Settings;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -6,8 +9,12 @@ namespace Infrastructure;
 
 public static class ConfigureInfrastructureServices
 {
-    public static void AddInfrastructureServices(this IServiceCollection services,  IConfiguration configuration)
+    public static void AddInfrastructureServices(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddPersistenceServices(configuration);
+
+        services.Configure<FileStorageSettings>(configuration.GetSection(FileStorageSettings.SectionName));
+        services.AddScoped<INotificationService, NotificationServiceStub>();
+        services.AddScoped<IFileStorage, LocalFileStorage>();
     }
 }

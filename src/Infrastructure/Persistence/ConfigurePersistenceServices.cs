@@ -21,5 +21,7 @@ public static class ConfigurePersistenceServices
 
         services.AddScoped<IDishQueries, DishQueries>();
         services.AddScoped<IDishRepository, DishRepository>();
+        services.AddScoped<IIngredientQueries, IngredientQueries>();
+        services.AddScoped<IIngredientRepository, IngredientRepository>();
     }
 }
