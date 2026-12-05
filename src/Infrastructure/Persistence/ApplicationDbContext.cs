@@ -1,49 +1,30 @@
-﻿using Domain.Dishes;
+﻿using System.Reflection;
+using Domain.Dishes;
+using Domain.Ingredients;
+using Infrastructure.Persistence.Converters;
 using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Persistence;
 
-public class ApplicationDbContext : DbContext
+public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : DbContext(options)
 {
-    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options)
+    public DbSet<Dish> Dishes { get; set; } = null!;
+    public DbSet<Ingredient> Ingredients { get; set; } = null!;
+    public DbSet<DishIngredient> DishIngredients { get; set; } = null!;
+    public DbSet<DishImage> DishImages { get; set; } = null!;
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
+        configurationBuilder.Properties<DateTime>()
+            .HaveConversion<DateTimeUtcConverter>();
+
+        configurationBuilder.Properties<DateTime?>()
+            .HaveConversion<NullableDateTimeUtcConverter>();
     }
 
-    public DbSet<Dish> Dishes { get; set; } = null!;
-    
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-
-        modelBuilder.Entity<Dish>(entity =>
-        {
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Id)
-                .HasConversion(x => x.Value, x => new DishId(x));
-
-            entity.Property(e => e.Name)
-                .IsRequired()
-                .HasMaxLength(100);
-
-            entity.HasIndex(e => e.Name)
-                .IsUnique();
-
-            entity.Property(e => e.Price)
-                .HasColumnType("decimal(18,2)")
-                .IsRequired();
-
-            entity.Property(e => e.WeightGrams)
-                .IsRequired();
-
-            entity.Property(e => e.IsVegetarian)
-                .IsRequired();
-
-            entity.Property(e => e.Category)
-                .HasConversion<string>()
-                .IsRequired();
-
-            entity.Property(e => e.CreatedAt)
-                .IsRequired();
-        });
+        modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
     }
 }
