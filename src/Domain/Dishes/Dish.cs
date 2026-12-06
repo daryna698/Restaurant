@@ -29,7 +29,6 @@ public class Dish
         int weightGrams,
         bool isVegetarian,
         DishCategory category,
-        DishAttributes attributes,
         DateTime createdAt)
     {
         Id = id;
@@ -39,7 +38,7 @@ public class Dish
         WeightGrams = weightGrams;
         IsVegetarian = isVegetarian;
         Category = category;
-        Attributes = attributes;
+        Attributes = DishAttributes.Empty();
         CreatedAt = createdAt;
     }
 
@@ -62,8 +61,10 @@ public class Dish
             weightGrams,
             isVegetarian,
             category,
-            attributes ?? DishAttributes.Empty(),
-            DateTime.UtcNow);
+            DateTime.UtcNow)
+        {
+            Attributes = attributes ?? DishAttributes.Empty()
+        };
 
         if (ingredientIds is not null)
         {

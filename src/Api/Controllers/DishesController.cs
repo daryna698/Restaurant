@@ -15,73 +15,110 @@ public class DishesController(
     IDishQueries dishQueries) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<DishDto>>> GetDishes(CancellationToken cancellationToken)
+    public async Task<ActionResult<IReadOnlyList<DishDto>>> GetAll(CancellationToken cancellationToken)
     {
-        var dishes = await dishQueries.GetAll(cancellationToken);
-        return dishes.Select(DishDto.FromDomainModel).ToList();
+        var entities = await dishQueries.GetAll(cancellationToken);
+        return Ok(entities.Select(DishDto.FromDomainModel).ToList());
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<DishDto>> GetDish(Guid id, CancellationToken cancellationToken)
+    public async Task<ActionResult<DishDto>> GetById(
+        [FromRoute] Guid id,
+        CancellationToken cancellationToken)
     {
-        var dish = await dishQueries.GetById(new DishId(id), cancellationToken);
+        var entity = await dishQueries.GetById(new DishId(id), cancellationToken);
 
-        return dish.Match<ActionResult<DishDto>>(
-            d => DishDto.FromDomainModel(d),
+        return entity.Match<ActionResult<DishDto>>(
+            d => Ok(DishDto.FromDomainModel(d)),
             () => NotFound());
     }
 
     [HttpPost]
-    public async Task<ActionResult<DishDto>> CreateDish(
+    public async Task<ActionResult<DishDto>> Create(
         [FromBody] CreateDishDto request,
         CancellationToken cancellationToken)
     {
         var input = new CreateDishCommand
         {
-            Name = request.Name,
+            Title = request.Title,
+            Description = request.Description,
             Price = request.Price,
             WeightGrams = request.WeightGrams,
             IsVegetarian = request.IsVegetarian,
-            Category = request.Category
+            Category = request.Category,
+            Attributes = request.Attributes?.ToDomainModel(),
+            IngredientIds = request.IngredientIds
         };
 
         var result = await sender.Send(input, cancellationToken);
 
         return result.Match<ActionResult<DishDto>>(
-            d => CreatedAtAction(nameof(GetDish), new { id = d.Id.Value }, DishDto.FromDomainModel(d)),
+            d => CreatedAtAction(nameof(GetById), new { id = d.Id.Value }, DishDto.FromDomainModel(d)),
             e => e.ToObjectResult());
     }
 
-    [HttpPut("{id:guid}")]
-    public async Task<ActionResult<DishDto>> UpdateDish(
-        Guid id,
+    [HttpPut]
+    public async Task<ActionResult<DishDto>> Update(
         [FromBody] UpdateDishDto request,
         CancellationToken cancellationToken)
     {
         var input = new UpdateDishCommand
         {
-            DishId = id,
-            Name = request.Name,
+            DishId = request.Id,
+            Title = request.Title,
+            Description = request.Description,
             Price = request.Price,
             WeightGrams = request.WeightGrams,
             IsVegetarian = request.IsVegetarian,
-            Category = request.Category
+            Category = request.Category,
+            Attributes = request.Attributes?.ToDomainModel(),
+            IngredientIds = request.IngredientIds
         };
 
         var result = await sender.Send(input, cancellationToken);
 
         return result.Match<ActionResult<DishDto>>(
-            d => DishDto.FromDomainModel(d),
+            d => Ok(DishDto.FromDomainModel(d)),
             e => e.ToObjectResult());
     }
 
     [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> DeleteDish(Guid id, CancellationToken cancellationToken)
+    public async Task<ActionResult> Delete(
+        [FromRoute] Guid id,
+        CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new DeleteDishCommand { DishId = id }, cancellationToken);
+        var input = new DeleteDishCommand
+        {
+            DishId = id
+        };
 
-        return result.Match<IActionResult>(
+        var result = await sender.Send(input, cancellationToken);
+
+        return result.Match<ActionResult>(
             _ => NoContent(),
+            e => e.ToObjectResult());
+    }
+
+    [HttpPost("{id:guid}/images")]
+    [Consumes("multipart/form-data")]
+    public async Task<ActionResult<DishImageDto>> UploadImage(
+        [FromRoute] Guid id,
+        IFormFile? file,
+        CancellationToken cancellationToken)
+    {
+        await using var stream = file?.OpenReadStream() ?? Stream.Null;
+
+        var input = new UploadDishImageCommand
+        {
+            DishId = id,
+            FileName = file?.FileName ?? string.Empty,
+            FileStream = stream
+        };
+
+        var result = await sender.Send(input, cancellationToken);
+
+        return result.Match<ActionResult<DishImageDto>>(
+            image => StatusCode(StatusCodes.Status201Created, DishImageDto.FromDomainModel(image)),
             e => e.ToObjectResult());
     }
 }
