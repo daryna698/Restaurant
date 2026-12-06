@@ -10,5 +10,6 @@ public interface IDishRepository
     Task<Dish> Add(Dish dish, CancellationToken cancellationToken);
     Task<Dish> Update(Dish dish, CancellationToken cancellationToken);
     Task Delete(Dish dish, CancellationToken cancellationToken);
+    Task<DishImage> AddImage(DishImage image, CancellationToken cancellationToken);
     Task<IDbTransaction> BeginTransactionAsync(CancellationToken cancellationToken);
 }

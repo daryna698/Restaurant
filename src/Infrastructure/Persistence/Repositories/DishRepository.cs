@@ -52,6 +52,13 @@ public class DishRepository(ApplicationDbContext context) : IDishRepository
         await context.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<DishImage> AddImage(DishImage image, CancellationToken cancellationToken)
+    {
+        await context.DishImages.AddAsync(image, cancellationToken);
+        await context.SaveChangesAsync(cancellationToken);
+        return image;
+    }
+
     public async Task<IDbTransaction> BeginTransactionAsync(CancellationToken cancellationToken)
     {
         var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
