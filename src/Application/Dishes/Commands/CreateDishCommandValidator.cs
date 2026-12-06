@@ -6,17 +6,29 @@ public class CreateDishCommandValidator : AbstractValidator<CreateDishCommand>
 {
     public CreateDishCommandValidator()
     {
-        RuleFor(x => x.Name)
-            .NotEmpty().WithMessage("Назва страви не може бути порожньою")
-            .MinimumLength(3).MaximumLength(100);
+        RuleFor(x => x.Title)
+            .NotEmpty()
+            .MinimumLength(3)
+            .MaximumLength(255);
+
+        RuleFor(x => x.Description)
+            .NotEmpty()
+            .MinimumLength(3)
+            .MaximumLength(500);
 
         RuleFor(x => x.Price)
-            .InclusiveBetween(0.01m, 100000m);
+            .GreaterThan(0);
 
         RuleFor(x => x.WeightGrams)
-            .InclusiveBetween(1, 5000);
+            .GreaterThan(0);
 
         RuleFor(x => x.Category)
-            .IsInEnum().WithMessage("Оберіть коректну категорію страви");
+            .IsInEnum();
+
+        RuleFor(x => x.IngredientIds)
+            .NotEmpty();
+
+        RuleForEach(x => x.IngredientIds)
+            .NotEmpty();
     }
 }

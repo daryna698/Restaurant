@@ -1,23 +1,28 @@
 ﻿using Application.Common.Interfaces.Repositories;
 using Application.Dishes.Exceptions;
 using Domain.Dishes;
+using Domain.Ingredients;
 using LanguageExt;
 using MediatR;
-using Unit = LanguageExt.Unit;
 
 namespace Application.Dishes.Commands;
 
 public record UpdateDishCommand : IRequest<Either<DishException, Dish>>
 {
     public required Guid DishId { get; init; }
-    public required string Name { get; init; }
+    public required string Title { get; init; }
+    public required string Description { get; init; }
     public required decimal Price { get; init; }
     public required int WeightGrams { get; init; }
     public required bool IsVegetarian { get; init; }
     public required DishCategory Category { get; init; }
+    public DishAttributes? Attributes { get; init; }
+    public required IReadOnlyList<Guid> IngredientIds { get; init; }
 }
 
-public class UpdateDishCommandHandler(IDishRepository dishRepository)
+public class UpdateDishCommandHandler(
+    IDishRepository dishRepository,
+    IIngredientRepository ingredientRepository)
     : IRequestHandler<UpdateDishCommand, Either<DishException, Dish>>
 {
     public async Task<Either<DishException, Dish>> Handle(
@@ -25,24 +30,32 @@ public class UpdateDishCommandHandler(IDishRepository dishRepository)
         CancellationToken cancellationToken)
     {
         var dishId = new DishId(request.DishId);
-        var dish = await dishRepository.GetById(dishId, cancellationToken);
+        await using var transaction = await dishRepository.BeginTransactionAsync(cancellationToken);
 
-        return await dish.MatchAsync(
-            d => CheckDuplicates(d.Id, request.Name, cancellationToken)
-                .BindAsync(_ => UpdateEntity(d, request, cancellationToken)),
-            () => new DishNotFoundException(dishId));
-    }
+        try
+        {
+            var existingDish = await dishRepository.GetById(dishId, cancellationToken);
 
-    private async Task<Either<DishException, Unit>> CheckDuplicates(
-        DishId currentDishId,
-        string name,
-        CancellationToken cancellationToken)
-    {
-        var dish = await dishRepository.GetByName(name, cancellationToken);
+            var result = await existingDish.MatchAsync(
+                dish => UpdateEntity(dish, request, cancellationToken),
+                () => new DishNotFoundException(dishId));
 
-        return dish.Match<Either<DishException, Unit>>(
-            d => d.Id == currentDishId ? Unit.Default : new DishAlreadyExistsException(d.Id),
-            () => Unit.Default);
+            if (result.IsRight)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
+            else
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
+
+            return result;
+        }
+        catch (Exception exception)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return new DishUnhandledException(dishId, exception);
+        }
     }
 
     private async Task<Either<DishException, Dish>> UpdateEntity(
@@ -50,20 +63,41 @@ public class UpdateDishCommandHandler(IDishRepository dishRepository)
         UpdateDishCommand request,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            dish.UpdateDetails(
-                request.Name,
-                request.Price,
-                request.WeightGrams,
-                request.IsVegetarian,
-                request.Category);
+        var duplicateDish = await dishRepository.GetByTitle(request.Title, cancellationToken);
+        var isTitleTaken = duplicateDish.Match(
+            other => other.Id != dish.Id,
+            () => false);
 
-            return await dishRepository.Update(dish, cancellationToken);
-        }
-        catch (Exception exception)
+        if (isTitleTaken)
         {
-            return new DishUnhandledException(dish.Id, exception);
+            return new DishAlreadyExistsException(dish.Id);
         }
+
+        var requestedIngredientIds = request.IngredientIds
+            .Select(id => new IngredientId(id))
+            .Distinct()
+            .ToList();
+
+        var existingIngredients = await ingredientRepository.GetByIds(requestedIngredientIds, cancellationToken);
+        var existingIds = existingIngredients.Select(x => x.Id).ToHashSet();
+        var missingIds = requestedIngredientIds.Where(id => !existingIds.Contains(id)).ToList();
+
+        if (missingIds.Count > 0)
+        {
+            return new DishGroupsNotFoundException(dish.Id, missingIds);
+        }
+
+        dish.UpdateDetails(
+            request.Title,
+            request.Description,
+            request.Price,
+            request.WeightGrams,
+            request.IsVegetarian,
+            request.Category,
+            request.Attributes);
+
+        dish.SyncIngredients(requestedIngredientIds);
+
+        return await dishRepository.Update(dish, cancellationToken);
     }
 }
