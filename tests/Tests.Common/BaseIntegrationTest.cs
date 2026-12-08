@@ -10,11 +10,13 @@ public abstract class BaseIntegrationTest : IClassFixture<IntegrationTestWebFact
 {
     protected readonly ApplicationDbContext Context;
     protected readonly HttpClient Client;
+    protected readonly InMemoryNotificationService NotificationService;
 
     protected BaseIntegrationTest(IntegrationTestWebFactory factory)
     {
         var scope = factory.Services.CreateScope();
         Context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        NotificationService = factory.NotificationService;
 
         Client = factory.WithWebHostBuilderMock()
             .CreateClient(new WebApplicationFactoryClientOptions

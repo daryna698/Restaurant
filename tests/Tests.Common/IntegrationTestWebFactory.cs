@@ -1,4 +1,5 @@
-﻿using Infrastructure.Persistence;
+﻿using Application.Common.Interfaces.Services;
+using Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -20,11 +21,16 @@ public class IntegrationTestWebFactory : WebApplicationFactory<Program>, IAsyncL
         .WithPassword("postgres")
         .Build();
 
+    public InMemoryNotificationService NotificationService { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureTestServices(services =>
         {
             RegisterDatabase(services);
+
+            services.RemoveServiceByType(typeof(INotificationService));
+            services.AddSingleton<INotificationService>(NotificationService);
         }).ConfigureAppConfiguration((_, config) =>
         {
             config
@@ -45,6 +51,7 @@ public class IntegrationTestWebFactory : WebApplicationFactory<Program>, IAsyncL
             .UseNpgsql(
                 dataSource,
                 builder => builder.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName))
+            .UseSnakeCaseNamingConvention()
             .ConfigureWarnings(w => w.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning)));
     }
 
@@ -53,9 +60,14 @@ public class IntegrationTestWebFactory : WebApplicationFactory<Program>, IAsyncL
         return _dbContainer.StartAsync();
     }
 
-    public new Task DisposeAsync()
+    public new async Task DisposeAsync()
     {
-        return _dbContainer.DisposeAsync().AsTask();
+        if (Directory.Exists("test-uploads"))
+        {
+            Directory.Delete("test-uploads", recursive: true);
+        }
+
+        await _dbContainer.DisposeAsync();
     }
 }
 
